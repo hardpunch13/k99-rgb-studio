@@ -26,8 +26,16 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Install official universal Qt 6.8.3 SDK
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.8.3"
+          host: mac
+          target: desktop
+          arch: clang_64
+          archives: "qtbase qttools qtsvg"
       - name: Native dependencies
-        run: brew install qtbase qttools qtsvg hidapi libusb mbedtls@3 pkgconf
+        run: brew install hidapi libusb mbedtls@3 pkgconf
       - name: Check hardware-independent logic
         run: CXX=clang++ studio-release/test.sh
       - name: Build, deploy, verify and create DMG

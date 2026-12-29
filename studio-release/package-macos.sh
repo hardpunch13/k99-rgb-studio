@@ -16,8 +16,8 @@ if [[ "$(basename "$input")" == "K99V3 RGB Studio.app" ]]; then
 fi
 mkdir -p "$output"
 output="$(cd "$output" && pwd)"
-brew_prefix="$(brew --prefix)"
-qt="${QT_PREFIX:-$(brew --prefix qtbase)}"
+qt="${QT_PREFIX:-${QT_ROOT_DIR:-}}"
+[[ -n "$qt" && -d "$qt" ]] || { echo "Set QT_PREFIX to official Qt 6.8.3 SDK." >&2; exit 1; }
 deploy="${MACDEPLOYQT:-$qt/bin/macdeployqt}"
 if [[ ! -x "$deploy" && -x "$qt/libexec/macdeployqt" ]]; then deploy="$qt/libexec/macdeployqt"; fi
 [[ -x "$deploy" ]] || { echo "Set MACDEPLOYQT to the matching QtBase macdeployqt tool." >&2; exit 1; }
@@ -50,7 +50,7 @@ for directory in "$app/Contents/Frameworks" "$app/Contents/PlugIns"; do
     [[ ! -d "$directory" || -z "$(ls -A "$directory")" ]] ||
         { echo "Use a fresh, undeployed build for a public package." >&2; exit 1; }
 done
-deploy_args=(-always-overwrite -no-codesign -no-plugins "-libpath=$brew_prefix/lib" "-libpath=$qt/lib" "-libpath=$(brew --prefix qtsvg)/lib")
+deploy_args=(-always-overwrite -no-codesign -no-plugins "-libpath=$qt/lib")
 for formula in hidapi libusb mbedtls@3; do
     formula_prefix="$(brew --prefix "$formula")"
     deploy_args+=("-libpath=$formula_prefix/lib")
@@ -58,23 +58,23 @@ done
 # Qt's macdeployqt supports explicit extra executables. Stage only plugins
 # required by this Widgets app (not every optional plugin in the Qt SDK).
 stage_plugin() {
-    local formula="$1" rel="$2" required="$3" source="" prefix
-    prefix="$(brew --prefix "$formula")"
-    source="$(find -H "$prefix" -type f -path "*/$rel" -print -quit)"
+    local rel="$1" required="$2" source=""
+    source="$qt/plugins/$rel"
+    [[ -f "$source" ]] || source=""
     if [[ -z "$source" ]]; then
         [[ "$required" == no ]] && return 0
-        echo "Missing required Qt plugin $formula/$rel" >&2; return 1
+        echo "Missing required Qt plugin $rel" >&2; return 1
     fi
     mkdir -p "$app/Contents/PlugIns/$(dirname "$rel")"
     cp -L "$source" "$app/Contents/PlugIns/$rel"
     chmod u+w "$app/Contents/PlugIns/$rel"
     deploy_args+=("-executable=$app/Contents/PlugIns/$rel")
 }
-stage_plugin qtbase platforms/libqcocoa.dylib yes
-stage_plugin qtbase styles/libqmacstyle.dylib no
-for format in qgif qico qjpeg; do stage_plugin qtbase "imageformats/lib$format.dylib" no; done
-stage_plugin qtsvg iconengines/libqsvgicon.dylib no
-stage_plugin qtsvg imageformats/libqsvg.dylib no
+stage_plugin platforms/libqcocoa.dylib yes
+stage_plugin styles/libqmacstyle.dylib no
+for format in qgif qico qjpeg; do stage_plugin "imageformats/lib$format.dylib" no; done
+stage_plugin iconengines/libqsvgicon.dylib no
+stage_plugin imageformats/libqsvg.dylib no
 mkdir -p "$app/Contents/Resources"
 printf '[Paths]\nPrefix=.\nPlugins=PlugIns\n' > "$app/Contents/Resources/qt.conf"
 # macdeployqt may auto-scan QML in cwd; run with the clean staging cwd.
@@ -87,7 +87,7 @@ for framework in "$app"/Contents/Frameworks/*.framework; do
 done
 # No optional OpenSSL backend, Qt Quick/PDF/Virtual Keyboard, or unrelated plugins.
 [[ -z "$(find "$app/Contents/Frameworks" -name 'libssl*.dylib' -o -name 'libcrypto*.dylib')" ]] ||
-    { echo "Unexpected bundled OpenSSL." >&2; exit 1; }
+    { echo "Unexpected bundled OpenSSL; dependency graph:" >&2; find "$app/Contents/Frameworks" "$app/Contents/PlugIns" -type f -print0 | while IFS= read -r -d '' f; do if /usr/bin/file -b "$f" | grep -q Mach-O; then otool -L "$f"; fi; done; exit 1; }
 while IFS= read -r -d '' plugin; do
     case "${plugin#"$app/Contents/PlugIns/"}" in
       platforms/libqcocoa.dylib|styles/libqmacstyle.dylib|imageformats/libqgif.dylib|imageformats/libqico.dylib|imageformats/libqjpeg.dylib|iconengines/libqsvgicon.dylib|imageformats/libqsvg.dylib) ;;
@@ -97,15 +97,19 @@ done < <(find "$app/Contents/PlugIns" -type f -name '*.dylib' -print0)
 [[ -f "$app/Contents/PlugIns/platforms/libqcocoa.dylib" ]] ||
     { echo "Missing Qt Cocoa platform plugin." >&2; exit 1; }
 # Catch any unbundled absolute dylib dependencies or unresolved @rpath references.
-python3 "$root/studio-release/repair-macos-libs.py" "$app" "$brew_prefix" "$qt" "$(brew --prefix qtsvg)" "$(brew --prefix hidapi)" "$(brew --prefix libusb)" "$(brew --prefix mbedtls@3)"
+python3 "$root/studio-release/repair-macos-libs.py" "$app" "$qt" "$(brew --prefix hidapi)" "$(brew --prefix libusb)" "$(brew --prefix mbedtls@3)"
 python3 "$root/studio-release/verify-macos-bundle.py" "$app"
+[[ -z "$(find "$app/Contents/Frameworks" -name 'libssl*.dylib' -o -name 'libcrypto*.dylib')" ]] || { echo "Unexpected OpenSSL after repair." >&2; exit 1; }
 mkdir -p "$app/Contents/Resources/Licenses"
 cp "$root/LICENSE" "$app/Contents/Resources/Licenses/OpenRGB-GPL-2.0.txt"
 cp "$root/studio-release/THIRD_PARTY.md" "$app/Contents/Resources/Licenses/"
 cp "$root/studio-release/licenses/"* "$app/Contents/Resources/Licenses/"
+mkdir -p "$app/Contents/Resources/Licenses/Qt-6.8.3"
+cp -R "$root/packaging/windows/licenses/Qt-6.8.3/qtbase" "$root/packaging/windows/licenses/Qt-6.8.3/qtsvg" "$app/Contents/Resources/Licenses/Qt-6.8.3/"
+printf 'Qt official distribution: 6.8.3 mac clang_64 (universal SDK); native application architecture: %s\n' "$arch" > "$app/Contents/Resources/Licenses/qt-sdk.txt"
 cp "$root/studio-release/BETA_README.md" "$disk/README.txt"
 # Record only build dependencies, not unrelated software on the packager's Mac.
-formulas="$( { printf '%s\n' qtbase qtsvg hidapi libusb mbedtls@3; brew deps --installed qtbase qtsvg hidapi libusb mbedtls@3; } | sort -u )"
+formulas="$( { printf '%s\n' hidapi libusb mbedtls@3; brew deps --installed hidapi libusb mbedtls@3; } | sort -u )"
 # Preserve notices installed with directly bundled libraries (and Qt dependencies).
 for formula in $formulas; do
     brew list --versions "$formula" >> "$app/Contents/Resources/Licenses/build-packages.txt"
@@ -130,6 +134,8 @@ while IFS= read -r -d '' binary; do
     fi
 done | sort > "$app/Contents/Resources/Licenses/bundled-binaries.txt"
 cat "$app/Contents/Resources/Licenses/bundled-binaries.txt"
+cat "$app/Contents/Resources/Licenses/build-packages.txt"
+printf 'Git commit: %s\nQt official SDK 6.8.3\n' "$(git -C "$root" rev-parse HEAD)" > "$app/Contents/Resources/Licenses/BUILDINFO.txt"
 # Beta gets only ad-hoc signing; no Apple notarization claims.
 codesign --force --deep --sign - "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
@@ -167,5 +173,15 @@ hdiutil create -quiet -volname "K99 V3 RGB Studio $version" -srcfolder "$disk" -
 hdiutil verify "$stage/$name.dmg"
 mv "$stage/$name.dmg" "$dest"
 (cd "$output" && shasum -a 256 "$name.dmg" > "$name.dmg.sha256")
+# Keep build provenance accessible without mounting the DMG on a Mac.
+{
+    cat "$app/Contents/Resources/Licenses/BUILDINFO.txt"
+    cat "$app/Contents/Resources/Licenses/qt-sdk.txt"
+    printf '\nHomebrew packages:\n'
+    cat "$app/Contents/Resources/Licenses/build-packages.txt"
+    printf '\nActual bundled binaries:\n'
+    cat "$app/Contents/Resources/Licenses/bundled-binaries.txt"
+} > "$output/$name.bundle-manifest.txt"
+tar -czf "$output/$name.source-provenance.tar.gz" -C "$app/Contents/Resources/Licenses" homebrew Qt-6.8.3 BUILDINFO.txt qt-sdk.txt build-packages.txt bundled-binaries.txt
 echo "Built: $dest"
 echo "Ad-hoc signed beta. NOT Developer ID signed/notarized."

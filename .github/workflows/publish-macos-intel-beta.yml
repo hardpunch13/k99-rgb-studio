@@ -1,0 +1,89 @@
+name: Publish verified macOS Intel beta
+on:
+  push:
+    branches: [main]
+    paths:
+      - studio-release/publish-macos-x86_64-2.3.1.txt
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'hardpunch13/k99-rgb-studio' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: hardpunch13/k99-rgb-studio
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate exact Intel artifact and publish matching sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          artifact_id=18188484440
+          run_id=52620602932
+          head_commit=d0dc7ce6849b2903c26e376d11b066cefcf6ed32
+          source_commit=aa45a4ecea9ae88ab1e9f5e27d4d480ee11cef9e
+          original=dcdaf6ee4b6d426979cd3a9dece75714daa11946
+          tag=beta-v2.3.1
+          test "$(cat studio-release/publish-macos-x86_64-2.3.1.txt)" = "${artifact_id} ${source_commit}"
+          gh api "repos/$GH_REPO/actions/runs/$run_id/jobs" --jq '.jobs[] | select(.id==162833848460) | .conclusion' | grep -Fx success
+          gh api "repos/$GH_REPO/actions/artifacts/$artifact_id" --jq '.workflow_run.head_sha' | grep -Fx "$head_commit"
+          test "$(git ls-remote origin "refs/tags/$tag" | cut -f1)" = "$original"
+          test "$(gh release view "$tag" --json isPrerelease --jq .isPrerelease)" = true
+          mkdir -p "$RUNNER_TEMP/k99-release"
+          cd "$RUNNER_TEMP/k99-release"
+          gh api "repos/$GH_REPO/actions/artifacts/$artifact_id/zip" > artifact.zip
+          echo '434305a1dff8534650610aafea5d3243f472206f61dc79d2b547225fcf8d6320  artifact.zip' | sha256sum -c
+          unzip -tq artifact.zip
+          unzip -q artifact.zip
+          name=K99V3_RGB_Studio_2.3.1_macOS_x86_64_beta
+          echo "fc2dc166ceeec32444eb7897e26b3bab80a260b28fbf8e598ea5ceb231b4ef4c  $name.dmg" | sha256sum -c
+          echo "5b070cb130fd77bb5ed6b1cacab4827afe27cf21485a49a0abd757fcd08225e3  $name.bundle-manifest.txt" | sha256sum -c
+          echo "782c2b364e5c5a7326bc8c8e3122becadedc42e5219b51bce05f9cd198df10dc  $name.source-provenance.tar.gz" | sha256sum -c
+          sha256sum -c "$name.dmg.sha256"
+          grep -Fx "Git commit: $source_commit" "$name.bundle-manifest.txt"
+          grep -Fx 'Qt official SDK 6.8.3' "$name.bundle-manifest.txt"
+          grep -Fx 'Qt official distribution: 6.8.3 mac clang_64 (universal SDK); native application architecture: x86_64' "$name.bundle-manifest.txt"
+          grep -Fx 'hidapi 0.16.0' "$name.bundle-manifest.txt"
+          grep -Fx 'libusb 1.0.30' "$name.bundle-manifest.txt"
+          grep -Fx 'mbedtls@3 3.6.8' "$name.bundle-manifest.txt"
+          if grep -Ei 'Qt(Qml|Quick|Pdf|VirtualKeyboard)|libssl|libcrypto' "$name.bundle-manifest.txt"; then exit 1; fi
+          tar -tzf "$name.source-provenance.tar.gz" >/dev/null
+          # Both Mac artifacts have the same exact app commit, Qt SDK and native dependency versions.
+          source="K99V3_RGB_Studio_2.3.1_source-${source_commit:0:7}.zip"
+          dep_archive=K99V3_RGB_Studio_2.3.1_macOS_runtime_source.tar
+          qt_archive=K99V3_RGB_Studio_2.3.1_Qt6.8.3_source.tar
+          gh release download "$tag" --pattern "$source" --pattern "$dep_archive" --pattern "$qt_archive"
+          echo "4ace569c01390eb4f29510c576dca46ff1f6c4094108579b55958a3c33f5c623  $source" | sha256sum -c
+          echo "853a01b0817313c58054c74d5cee6c11b9ee88a6279834195d0797113ccdc8e9  $dep_archive" | sha256sum -c
+          echo "68e0a1c9a8319d386ef9097b9e5bb848377d3db5bebc91213899e1986d99737f  $qt_archive" | sha256sum -c
+          unzip -tq "$source"
+          mkdir dep-source qt-source
+          tar -xf "$dep_archive" -C dep-source
+          tar -xf "$qt_archive" -C qt-source
+          (cd dep-source && sha256sum -c SHA256SUMS.txt)
+          (cd qt-source && sha256sum -c SHA256SUMS.txt)
+          sha256sum "$name.dmg" "$name.bundle-manifest.txt" "$name.source-provenance.tar.gz" "$source" "$dep_archive" "$qt_archive" > SHA256SUMS-macos-x86_64.txt
+          gh release upload "$tag" "$name.dmg" "$name.bundle-manifest.txt" "$name.source-provenance.tar.gz" SHA256SUMS-macos-x86_64.txt
+          cat > notes.md <<'NOTES'
+          ## K99 V3 RGB Studio 2.3.1 Community Beta
+
+          **Available now: macOS Apple Silicon and Intel, Windows x64 and Debian 13 (amd64).** Native compilation, dependency/packaging checks and hardware-free launch tests passed on all four targets. Physical keyboard validation of these distribution builds is still needed.
+
+          - [Features, demos and guide](https://github.com/hardpunch13/k99-rgb-studio)
+          - macOS: choose the arm64 DMG for Apple Silicon or x86_64 DMG for Intel, then drag Studio to Applications. Ad-hoc signed, not Apple Developer ID signed or notarized. See the user guide for Input Monitoring. Do not globally disable operating-system security.
+          - Windows: extract the entire portable ZIP, verify SHA256SUMS-windows.txt, then run OpenRGB.exe. This community beta is unsigned; no kernel driver is installed by Studio.
+          - Debian 13: download the .deb and compare SHA256SUMS-debian.txt. Install with `sudo apt install ./K99V3_RGB_Studio_2.3.1_amd64.deb` on Debian 13. Do not run the GUI as root.
+          - USB and 2.4 GHz receiver support is limited to the specified K99 V3 hardware. No Bluetooth configuration.
+          - Independent GPL-licensed OpenRGB fork, not an official MCHOSE product or firmware update.
+
+          Matching application source is included per platform. The shared Qt 6.8.3 source archive includes QtBase, Qt5Compat, QtSvg and QtImageFormats. The macOS runtime source archive contains the exact HIDAPI, libusb and Mbed TLS sources; each architecture's provenance archive contains the build recipes and notices. Windows includes its pinned native dependency source archives. Linux runtime libraries are installed as distro dependencies, not embedded copies. Report OS, connection method and hardware behavior in Issues.
+          NOTES
+          gh release edit "$tag" --notes-file notes.md
+          gh release view "$tag" --json url,isPrerelease,assets,targetCommitish

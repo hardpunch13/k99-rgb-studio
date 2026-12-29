@@ -17,9 +17,10 @@ fi
 mkdir -p "$output"
 output="$(cd "$output" && pwd)"
 brew_prefix="$(brew --prefix)"
-qt="${QT_PREFIX:-$(brew --prefix qt)}"
+qt="${QT_PREFIX:-$(brew --prefix qtbase)}"
 deploy="${MACDEPLOYQT:-$qt/bin/macdeployqt}"
-[[ -x "$deploy" ]] || { echo "Set MACDEPLOYQT to the matching Qt macdeployqt tool." >&2; exit 1; }
+if [[ ! -x "$deploy" && -x "$qt/libexec/macdeployqt" ]]; then deploy="$qt/libexec/macdeployqt"; fi
+[[ -x "$deploy" ]] || { echo "Set MACDEPLOYQT to the matching QtBase macdeployqt tool." >&2; exit 1; }
 arch="$(uname -m)"
 lipo "$input/Contents/MacOS/OpenRGB" -verify_arch "$arch"
 name="K99V3_RGB_Studio_${version}_macOS_${arch}_beta"
@@ -43,13 +44,54 @@ set_plist CFBundleShortVersionString "$version"
 set_plist CFBundleVersion "$version"
 # Qt may need two deployment passes to follow dependencies of platform plugins.
 # Supply Homebrew search paths for HIDAPI, USB and the mbedTLS v3 runtime.
-deploy_args=(-always-overwrite -no-codesign "-libpath=$brew_prefix/lib")
+# A clean build must not have a previous broad Qt deployment embedded.
+# Qt Virtual Keyboard is GPLv3-only and is not required by Studio.
+[[ ! -d "$app/Contents/Frameworks" && ! -d "$app/Contents/PlugIns" ]] ||
+    { echo "Use a fresh, undeployed build for a public package." >&2; exit 1; }
+deploy_args=(-always-overwrite -no-codesign -no-plugins "-libpath=$brew_prefix/lib")
 for formula in hidapi libusb mbedtls@3; do
     formula_prefix="$(brew --prefix "$formula")"
     deploy_args+=("-libpath=$formula_prefix/lib")
 done
-"$deploy" "$app" "${deploy_args[@]}"
-"$deploy" "$app" "${deploy_args[@]}"
+# Qt's macdeployqt supports explicit extra executables. Stage only plugins
+# required by this Widgets app (not every optional plugin in the Qt SDK).
+stage_plugin() {
+    local formula="$1" rel="$2" required="$3" source="" prefix
+    prefix="$(brew --prefix "$formula")"
+    source="$(find -H "$prefix" -type f -path "*/$rel" -print -quit)"
+    if [[ -z "$source" ]]; then
+        [[ "$required" == no ]] && return 0
+        echo "Missing required Qt plugin $formula/$rel" >&2; return 1
+    fi
+    mkdir -p "$app/Contents/PlugIns/$(dirname "$rel")"
+    cp -L "$source" "$app/Contents/PlugIns/$rel"
+    chmod u+w "$app/Contents/PlugIns/$rel"
+    deploy_args+=("-executable=$app/Contents/PlugIns/$rel")
+}
+stage_plugin qtbase platforms/libqcocoa.dylib yes
+stage_plugin qtbase styles/libqmacstyle.dylib no
+for format in qgif qico qjpeg; do stage_plugin qtbase "imageformats/lib$format.dylib" no; done
+stage_plugin qtsvg iconengines/libqsvgicon.dylib no
+stage_plugin qtsvg imageformats/libqsvg.dylib no
+mkdir -p "$app/Contents/Resources"
+printf '[Paths]\nPlugins=PlugIns\n' > "$app/Contents/Resources/qt.conf"
+# macdeployqt may auto-scan QML in cwd; run with the clean staging cwd.
+(cd "$stage" && "$deploy" "$app" "${deploy_args[@]}" && "$deploy" "$app" "${deploy_args[@]}")
+for framework in "$app"/Contents/Frameworks/*.framework; do
+    case "$(basename "$framework")" in
+      QtCore.framework|QtGui.framework|QtWidgets.framework|QtNetwork.framework|QtDBus.framework|QtOpenGL.framework|QtSvg.framework) ;;
+      *) echo "Unexpected Qt framework: $framework" >&2; exit 1 ;;
+    esac
+done
+# No optional OpenSSL backend, Qt Quick/PDF/Virtual Keyboard, or unrelated plugins.
+[[ -z "$(find "$app/Contents/Frameworks" -name 'libssl*.dylib' -o -name 'libcrypto*.dylib')" ]] ||
+    { echo "Unexpected bundled OpenSSL." >&2; exit 1; }
+while IFS= read -r -d '' plugin; do
+    case "${plugin#"$app/Contents/PlugIns/"}" in
+      platforms/libqcocoa.dylib|styles/libqmacstyle.dylib|imageformats/libqgif.dylib|imageformats/libqico.dylib|imageformats/libqjpeg.dylib|iconengines/libqsvgicon.dylib|imageformats/libqsvg.dylib) ;;
+      *) echo "Unexpected Qt plugin: $plugin" >&2; exit 1 ;;
+    esac
+done < <(find "$app/Contents/PlugIns" -type f -name '*.dylib' -print0)
 [[ -f "$app/Contents/PlugIns/platforms/libqcocoa.dylib" ]] ||
     { echo "Missing Qt Cocoa platform plugin." >&2; exit 1; }
 # Catch any unbundled absolute dylib dependencies or unresolved @rpath references.
@@ -61,12 +103,16 @@ cp "$root/studio-release/THIRD_PARTY.md" "$app/Contents/Resources/Licenses/"
 cp "$root/studio-release/licenses/"* "$app/Contents/Resources/Licenses/"
 cp "$root/studio-release/BETA_README.md" "$disk/README.txt"
 # Record only build dependencies, not unrelated software on the packager's Mac.
-formulas="$( { printf '%s\n' qt hidapi libusb mbedtls@3; brew deps --installed qt hidapi libusb mbedtls@3; } | sort -u )"
+formulas="$( { printf '%s\n' qtbase qtsvg hidapi libusb mbedtls@3; brew deps --installed qtbase qtsvg hidapi libusb mbedtls@3; } | sort -u )"
 # Preserve notices installed with directly bundled libraries (and Qt dependencies).
 for formula in $formulas; do
     brew list --versions "$formula" >> "$app/Contents/Resources/Licenses/build-packages.txt"
     prefix="$(brew --prefix "$formula")"
     [[ -d "$prefix" ]] || continue
+    metadata="$app/Contents/Resources/Licenses/homebrew/$formula"
+    mkdir -p "$metadata"
+    [[ ! -f "$prefix/INSTALL_RECEIPT.json" ]] || cp -L "$prefix/INSTALL_RECEIPT.json" "$metadata/"
+    [[ ! -d "$prefix/.brew" ]] || cp -RL "$prefix/.brew" "$metadata/"
     while IFS= read -r -d '' license; do
         relative="${license#"$prefix"/}"
         target="$app/Contents/Resources/Licenses/homebrew/$formula/$relative"
@@ -74,6 +120,14 @@ for formula in $formulas; do
         cp -L "$license" "$target"
     done < <(find -H "$prefix" -maxdepth 3 -type f \( -iname 'license*' -o -iname 'copying*' -o -iname 'notice*' -o -iname 'copyright' \) -print0)
 done
+# List actual binaries separately from broader Homebrew dependency inventory.
+find "$app/Contents/Frameworks" "$app/Contents/PlugIns" -type f -print0 |
+while IFS= read -r -d '' binary; do
+    if /usr/bin/file -b "$binary" | grep -q 'Mach-O'; then
+        printf '%s\n' "${binary#"$app/Contents/"}"
+    fi
+done | sort > "$app/Contents/Resources/Licenses/bundled-binaries.txt"
+cat "$app/Contents/Resources/Licenses/bundled-binaries.txt"
 # Beta gets only ad-hoc signing; no Apple notarization claims.
 codesign --force --deep --sign - "$app"
 codesign --verify --deep --strict --verbose=2 "$app"

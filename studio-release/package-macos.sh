@@ -50,7 +50,9 @@ for directory in "$app/Contents/Frameworks" "$app/Contents/PlugIns"; do
     [[ ! -d "$directory" || -z "$(ls -A "$directory")" ]] ||
         { echo "Use a fresh, undeployed build for a public package." >&2; exit 1; }
 done
-deploy_args=(-always-overwrite -no-codesign -no-plugins "-libpath=$qt/lib")
+# Qt 6.8.3 macdeployqt does not accept -no-codesign; signing is disabled by default.
+# Sign the final repaired and verified bundle explicitly below.
+deploy_args=(-always-overwrite -no-plugins "-libpath=$qt/lib")
 for formula in hidapi libusb mbedtls@3; do
     formula_prefix="$(brew --prefix "$formula")"
     deploy_args+=("-libpath=$formula_prefix/lib")

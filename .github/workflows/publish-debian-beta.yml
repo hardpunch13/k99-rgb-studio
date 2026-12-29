@@ -1,0 +1,67 @@
+name: Publish verified Debian beta
+on:
+  push:
+    branches: [main]
+    paths:
+      - studio-release/publish-debian-2.3.1.txt
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'hardpunch13/k99-rgb-studio' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: hardpunch13/k99-rgb-studio
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate exact verified artifact and publish community prerelease
+        shell: bash
+        run: |
+          set -euo pipefail
+          artifact_id=18176934011
+          run_id=52598624818
+          source_commit=dcdaf6ee4b6d426979cd3a9dece75714daa11946
+          tag=beta-v2.3.1
+          test "$(cat studio-release/publish-debian-2.3.1.txt)" = "${artifact_id} ${source_commit}"
+          gh api "repos/$GH_REPO/actions/runs/$run_id/jobs" --jq '.jobs[] | select(.id==162758456396) | .conclusion' | grep -Fx success
+          gh api "repos/$GH_REPO/actions/artifacts/$artifact_id" --jq '.workflow_run.head_sha' | grep -Fx "$source_commit"
+          mkdir -p "$RUNNER_TEMP/k99-release"
+          cd "$RUNNER_TEMP/k99-release"
+          gh api "repos/$GH_REPO/actions/artifacts/$artifact_id/zip" > artifact.zip
+          echo 'c2868c420cf2c77e4a16dff43aebf62d117abd5b79e107a1978940a1f97d8f1c  artifact.zip' | sha256sum -c
+          unzip -t artifact.zip
+          unzip -q artifact.zip
+          deb=K99V3_RGB_Studio_2.3.1_amd64.deb
+          sha256sum -c "$deb.sha256"
+          test "$(dpkg-deb -f "$deb" Architecture)" = amd64
+          test "$(dpkg-deb -f "$deb" Version)" = '2.3.1~beta1'
+          source="K99V3_RGB_Studio_2.3.1_source-${source_commit:0:7}.zip"
+          git -C "$GITHUB_WORKSPACE" archive --format=zip --prefix=k99-rgb-studio/ "$source_commit" > "$source"
+          unzip -tq "$source"
+          sha256sum "$deb" "$source" > SHA256SUMS-debian.txt
+          cat > notes.md <<'NOTES'
+          ## K99 V3 RGB Studio 2.3.1 Community Beta
+
+          First verified package: **Debian 13 (amd64)**. Native compilation, package checks and hardware-free launch tests passed. Physical keyboard testing on Linux is still needed. Other platform packages will be added when their distribution checks pass.
+
+          - [Features, demos and guide](https://github.com/hardpunch13/k99-rgb-studio)
+          - Download the .deb and compare SHA256SUMS-debian.txt.
+          - Install with `sudo apt install ./K99V3_RGB_Studio_2.3.1_amd64.deb` on Debian 13. Do not run the GUI as root.
+          - USB and 2.4 GHz receiver support is limited to the specified K99 V3 hardware. No Bluetooth configuration.
+          - This is an independent, GPL-licensed OpenRGB fork, not an official MCHOSE product or a firmware update.
+
+          Matching application source is included. Linux system runtime libraries are installed as distro dependencies, not embedded copies. Report OS, connection method and hardware behavior in Issues.
+          NOTES
+          # Never overwrite an existing version or tag on an automatic retry.
+          if gh release view "$tag" >/dev/null 2>&1 || git -C "$GITHUB_WORKSPACE" ls-remote --exit-code origin "refs/tags/$tag" >/dev/null 2>&1; then
+            echo "Release or tag already exists; stop without altering it."; exit 1
+          fi
+          gh release create "$tag" "$deb" "$source" SHA256SUMS-debian.txt --target "$source_commit" --prerelease --title 'K99 V3 RGB Studio 2.3.1 Community Beta' --notes-file notes.md
+          gh release view "$tag" --json url,isPrerelease,assets,targetCommitish

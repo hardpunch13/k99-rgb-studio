@@ -14,13 +14,16 @@ or firmware is bundled. Please read the original OpenRGB hardware warning.
 - One active K99 keyboard at a time; wired configuration takes priority if
   both USB and RF are present. Disconnect USB data when testing the receiver.
 - Bluetooth is not supported.
-- Owner-tested on Apple Silicon macOS. Windows x64, Linux x64 and Intel macOS
-  are experimental until the community validates them on real keyboards.
+- Studio 2.3.1 was owner-tested as a local Apple Silicon macOS build. Native
+  public packages for Apple Silicon, Intel Mac, Windows x64 and Debian 13
+  amd64 passed compilation, packaging and hardware-free launch checks.
+  The published binaries still need community validation on real keyboards.
 - Close M HUB, stock OpenRGB and any other RGB software before launching Studio.
 
 ## Start
 
-macOS: open the DMG and drag K99V3 RGB Studio to Applications. This beta is
+macOS: choose the arm64 DMG for Apple Silicon or x86_64 DMG for Intel,
+open the DMG and drag K99V3 RGB Studio to Applications. This beta is
 ad-hoc signed, not Apple Developer ID signed/notarized; Gatekeeper can block it.
 Do not globally disable Gatekeeper. For a trusted downloaded build, review the
 normal macOS Privacy & Security approval flow if offered.

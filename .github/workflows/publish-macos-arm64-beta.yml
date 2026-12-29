@@ -53,7 +53,7 @@ jobs:
           grep -Fx 'hidapi 0.16.0' "$name.bundle-manifest.txt"
           grep -Fx 'libusb 1.0.30' "$name.bundle-manifest.txt"
           grep -Fx 'mbedtls@3 3.6.8' "$name.bundle-manifest.txt"
-          ! grep -Ei 'Qt(Qml|Quick|Pdf|VirtualKeyboard)|libssl|libcrypto' "$name.bundle-manifest.txt"
+          if grep -Ei 'Qt(Qml|Quick|Pdf|VirtualKeyboard)|libssl|libcrypto' "$name.bundle-manifest.txt"; then exit 1; fi
           tar -tzf "$name.source-provenance.tar.gz" >/dev/null
           source="K99V3_RGB_Studio_2.3.1_source-${source_commit:0:7}.zip"
           curl -fsSL --retry 2 --max-time 180 "https://codeload.github.com/$GH_REPO/zip/$source_commit" -o "$source"

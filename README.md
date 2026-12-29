@@ -55,14 +55,14 @@ The images above are **hardware-free simulations generated from the actual Studi
 
 ## Get Studio
 
-This is a **community beta**, not a firmware installer or an official MCHOSE product. The public source is now available while native builds are being verified; binaries will only appear in Releases after their checks pass. The [Releases page](../../releases) is the intended home for downloadable platform packages. If a package is not shown there, it has not been published; the source and build kit are available in this repository.
+This is a **community beta**, not a firmware installer or an official MCHOSE product. The [v2.3.1 community beta release](../../releases/tag/beta-v2.3.1) is live with verified Windows x64 and Debian 13 packages. macOS distribution builds are still being verified. Only download the package matching your platform. If a package is not shown in Releases, it has not been published; the source and build kit are available in this repository.
 
 | Platform | Intended package | Validation and install notes |
 | --- | --- | --- |
 | macOS Apple Silicon | arm64 DMG | Studio 2.3.1 was owner-tested as a locally built app; use the [user guide](studio-release/BETA_README.md) for DMG and Input Monitoring instructions. |
 | macOS Intel | x86_64 DMG | Experimental on physical hardware; use only the correct architecture package if available. |
-| Windows x64 | Portable ZIP | Experimental on physical hardware. Extract the **whole** ZIP, then run OpenRGB.exe. |
-| Linux amd64 | Debian 13 package | Native executable and package compiled; headless launch and CLI smoke checks passed. Physical keyboard validation is still required. |
+| Windows x64 | [Portable ZIP](../../releases/download/beta-v2.3.1/K99V3_RGB_Studio_2.3.1_windows-x64-beta.zip) | Native build, dependency closure and GUI launch passed. Experimental on physical hardware; extract the **whole** ZIP, then run OpenRGB.exe. |
+| Linux amd64 | [Debian 13 .deb](../../releases/download/beta-v2.3.1/K99V3_RGB_Studio_2.3.1_amd64.deb) | Native executable and package compiled; headless launch and CLI smoke checks passed. Physical keyboard validation is still required. |
 
 The initial beta build report is available in [Build status](studio-release/BUILD_STATUS.md). A successful compile or a headless launch does **not** establish working USB/RF device detection or reactive input on physical hardware. Only install packages for your platform and architecture, and compare the SHA-256 checksum provided with each published binary.
 

@@ -6,7 +6,7 @@
 
 **v2.3.1 · Community Beta** · USB + 2.4 GHz · GNU GPL-2.0-or-later
 
-[**Download macOS Apple Silicon**](../../releases/download/beta-v2.3.1/K99V3_RGB_Studio_2.3.1_macOS_arm64_beta.dmg) · [**Download Windows x64**](../../releases/download/beta-v2.3.1/K99V3_RGB_Studio_2.3.1_windows-x64-beta.zip) · [**Download Debian 13 x64**](../../releases/download/beta-v2.3.1/K99V3_RGB_Studio_2.3.1_amd64.deb) · [**All Releases**](../../releases/tag/beta-v2.3.1)
+[**Download macOS Apple Silicon**](../../releases/download/beta-v2.3.1/K99V3_RGB_Studio_2.3.1_macOS_arm64_beta.dmg) · [**Download macOS Intel**](../../releases/download/beta-v2.3.1/K99V3_RGB_Studio_2.3.1_macOS_x86_64_beta.dmg) · [**Download Windows x64**](../../releases/download/beta-v2.3.1/K99V3_RGB_Studio_2.3.1_windows-x64-beta.zip) · [**Download Debian 13 x64**](../../releases/download/beta-v2.3.1/K99V3_RGB_Studio_2.3.1_amd64.deb) · [**All Releases**](../../releases/tag/beta-v2.3.1)
 
 [**User Guide**](studio-release/BETA_README.md) · [**Build from Source**](studio-release/BUILD.md) · [**Report an Issue**](../../issues)
 
@@ -57,12 +57,12 @@ The images above are **hardware-free simulations generated from the actual Studi
 
 ## Get Studio
 
-This is a **community beta**, not a firmware installer or an official MCHOSE product. The [v2.3.1 community beta release](../../releases/tag/beta-v2.3.1) is live with verified macOS Apple Silicon, Windows x64 and Debian 13 packages. The Intel Mac distribution build is still being verified. Only download the package matching your platform. If a package is not shown in Releases, it has not been published; the source and build kit are available in this repository.
+This is a **community beta**, not a firmware installer or an official MCHOSE product. The [v2.3.1 community beta release](../../releases/tag/beta-v2.3.1) is live with verified packages for macOS Apple Silicon and Intel, Windows x64, and Debian 13 amd64. Only download the package matching your platform. If a package is not shown in Releases, it has not been published; the source and build kit are available in this repository.
 
 | Platform | Download / status | Validation and install notes |
 | --- | --- | --- |
 | macOS Apple Silicon | [arm64 DMG](../../releases/download/beta-v2.3.1/K99V3_RGB_Studio_2.3.1_macOS_arm64_beta.dmg) | Native build, dependency closure, signature, GUI startup and DMG integrity passed. Ad-hoc signed / not notarized. Studio was previously owner-tested as a local build; see the [user guide](studio-release/BETA_README.md). |
-| macOS Intel | x86_64 DMG · distribution checks pending | Experimental on physical hardware; use only the correct architecture package if available. |
+| macOS Intel | [x86_64 DMG](../../releases/download/beta-v2.3.1/K99V3_RGB_Studio_2.3.1_macOS_x86_64_beta.dmg) | Native build, dependency closure, signature, GUI startup and DMG integrity passed. Ad-hoc signed / not notarized; physical keyboard validation is still required. |
 | Windows x64 | [Portable ZIP](../../releases/download/beta-v2.3.1/K99V3_RGB_Studio_2.3.1_windows-x64-beta.zip) | Native build, dependency closure and GUI launch passed. Experimental on physical hardware; extract the **whole** ZIP, then run OpenRGB.exe. |
 | Linux amd64 | [Debian 13 .deb](../../releases/download/beta-v2.3.1/K99V3_RGB_Studio_2.3.1_amd64.deb) | Native executable and package compiled; headless launch and CLI smoke checks passed. Physical keyboard validation is still required. |
 

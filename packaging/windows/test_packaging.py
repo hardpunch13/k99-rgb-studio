@@ -44,6 +44,19 @@ class PackagingTests(TestCase):
             with self.assertRaises(RuntimeError):
                 deps.verify_qmake()
 
+    def test_smoke_environment_windows_case_insensitivity(self):
+        for root_key in ("SYSTEMROOT", "SystemRoot", "systemroot"):
+            with self.subTest(root_key=root_key):
+                root = str(Path("C:/Windows"))
+                env = kit.smoke_environment({root_key: root, "Path": "Qt SDK",
+                    "Qt6_DIR": "Qt SDK", "Qt_PLUGIN_PATH": "plugins",
+                    "QML2_IMPORT_PATH": "qml", "TEMP": "tmp"})
+                self.assertEqual(env["SYSTEMROOT"], root)
+                self.assertEqual(env["PATH"], kit.os.pathsep.join(
+                    map(str, (Path(root) / "System32", Path(root)))))
+                self.assertEqual(env["TEMP"], "tmp")
+                self.assertFalse(any(key.startswith(("QT_", "QT6_", "QML")) for key in env))
+
     def test_archive_roundtrip(self):
         with TemporaryDirectory() as d:
             root = Path(d)

@@ -89,8 +89,15 @@ if errorlevel 1 (
 )
 if errorlevel 1 goto :fail
 if not exist release\OpenRGB.exe goto :fail
-windeployqt.exe --release --no-translations --no-compiler-runtime --no-quick-import release\OpenRGB.exe
+rem Avoid optional third-party graphics fallbacks not needed by this Widgets app.
+windeployqt.exe --release --no-translations --no-compiler-runtime --no-quick-import --no-opengl-sw --no-system-d3d-compiler --no-system-dxc-compiler release\OpenRGB.exe
 if errorlevel 1 goto :fail
+for %%F in (opengl32sw.dll d3dcompiler_47.dll dxcompiler.dll dxil.dll) do (
+    if exist "release\%%F" (
+        echo ERROR: unexpected optional graphics runtime %%F
+        goto :fail
+    )
+)
 python.exe packaging\windows\package.py
 if errorlevel 1 goto :fail
 popd

@@ -1,0 +1,99 @@
+name: Publish verified Windows beta
+on:
+  push:
+    branches: [main]
+    paths:
+      - studio-release/publish-windows-2.3.1.txt
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'hardpunch13/k99-rgb-studio' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: hardpunch13/k99-rgb-studio
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate exact Windows artifact and publish matching sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          artifact_id=18179869589
+          run_id=52604049488
+          head_commit=400723565fad4084952c02af33e1103cf42bcc59
+          source_commit=b564b6d1aa3c049c875109033f98b93316119d43
+          original=dcdaf6ee4b6d426979cd3a9dece75714daa11946
+          tag=beta-v2.3.1
+          test "$(cat studio-release/publish-windows-2.3.1.txt)" = "${artifact_id} ${source_commit}"
+          gh api "repos/$GH_REPO/actions/runs/$run_id/jobs" --jq '.jobs[] | select(.id==162777095189) | .conclusion' | grep -Fx success
+          gh api "repos/$GH_REPO/actions/artifacts/$artifact_id" --jq '.workflow_run.head_sha' | grep -Fx "$head_commit"
+          test "$(git ls-remote origin "refs/tags/$tag" | cut -f1)" = "$original"
+          test "$(gh release view "$tag" --json isPrerelease --jq .isPrerelease)" = true
+          mkdir -p "$RUNNER_TEMP/k99-release"
+          cd "$RUNNER_TEMP/k99-release"
+          gh api "repos/$GH_REPO/actions/artifacts/$artifact_id/zip" > artifact.zip
+          echo '7e2ecb3e9a6f6dd9133a6264b0aa6c625e09700abf01bd44e18e3409402f3351  artifact.zip' | sha256sum -c
+          unzip -tq artifact.zip
+          unzip -q artifact.zip
+          binary=K99V3_RGB_Studio_2.3.1_windows-x64-beta.zip
+          echo '817203e7158b36bfefad9e55a9cb792c81351ca055e8f0ea723bd19c1c8de6cb  K99V3_RGB_Studio_2.3.1_windows-x64-beta.zip' | sha256sum -c
+          sha256sum -c SHA256SUMS.txt
+          unzip -tq "$binary"
+          unzip -p "$binary" '*/BUILDINFO.txt' | tr -d '\r' | grep -Fx "Git commit: $source_commit"
+          unzip -p "$binary" '*/BUILDINFO.txt' | tr -d '\r' | grep -Fx 'Tracked source dirty: no'
+          python - "$binary" <<'PY'
+          import zipfile, struct, sys
+          from pathlib import PurePosixPath
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              files = [n for n in z.namelist() if n.lower().endswith(('.exe','.dll'))]
+              names = {PurePosixPath(n).name.lower() for n in files}
+              assert {'openrgb.exe','qt6core.dll','qt6gui.dll','qt6widgets.dll','qwindows.dll'} <= names
+              assert not names & {'opengl32sw.dll','d3dcompiler_47.dll','dxcompiler.dll','dxil.dll'}
+              assert all(not n.startswith(('qt6qml','qt6quick','libssl','libcrypto')) for n in names)
+              for n in files:
+                  data=z.read(n); offset=struct.unpack_from('<I',data,60)[0]
+                  assert data[offset:offset+4]==b'PE\x00\x00' and struct.unpack_from('<H',data,offset+4)[0]==0x8664,n
+              print(f'{len(files)} x86-64 PE executable/library files verified')
+          PY
+          source="K99V3_RGB_Studio_2.3.1_source-${source_commit:0:7}.zip"
+          curl -fsSL --retry 2 --max-time 180 "https://codeload.github.com/$GH_REPO/zip/$source_commit" -o "$source"
+          echo "285ed878334fef5d8d62590f1152d11370abd2c0dcf80c43837f35e24431d01a  $source" | sha256sum -c
+          unzip -tq "$source"
+          unzip -q "$source" '*/third-party-sources/*' '*/packaging/windows/SOURCE-DEPENDENCIES.sha256'
+          root="k99-rgb-studio-$source_commit"
+          (cd "$root/third-party-sources" && sha256sum -c SHA256SUMS.txt)
+          mkdir -p qt-source
+          grep 'qt.*-everywhere-src-6.8.3.tar.xz' "$root/packaging/windows/SOURCE-DEPENDENCIES.sha256" > qt-source/SHA256SUMS.txt
+          test "$(wc -l < qt-source/SHA256SUMS.txt)" = 4
+          for module in qtbase qt5compat qtsvg qtimageformats; do
+            file="$module-everywhere-src-6.8.3.tar.xz"
+            curl -fsSL --retry 3 --max-time 300 "https://download.qt.io/archive/qt/6.8/6.8.3/submodules/$file" -o "qt-source/$file"
+          done
+          (cd qt-source && sha256sum -c SHA256SUMS.txt)
+          qt_archive=K99V3_RGB_Studio_2.3.1_Qt6.8.3_source.tar
+          tar -cf "$qt_archive" -C qt-source .
+          sha256sum "$binary" "$source" "$qt_archive" > SHA256SUMS-windows.txt
+          # Refuse to overwrite any existing release asset.
+          gh release upload "$tag" "$binary" "$source" "$qt_archive" SHA256SUMS-windows.txt
+          cat > notes.md <<'NOTES'
+          ## K99 V3 RGB Studio 2.3.1 Community Beta
+
+          **Available now: Windows x64 and Debian 13 (amd64).** Native compilation, dependency/packaging checks and hardware-free launch tests passed. Physical keyboard testing on Windows and Linux is still needed. macOS packages will be added when distribution checks pass.
+
+          - [Features, demos and guide](https://github.com/hardpunch13/k99-rgb-studio)
+          - Windows: extract the entire portable ZIP, verify SHA256SUMS-windows.txt, then run OpenRGB.exe. This community beta is unsigned; no kernel driver is installed by Studio.
+          - Debian 13: download the .deb and compare SHA256SUMS-debian.txt. Install with `sudo apt install ./K99V3_RGB_Studio_2.3.1_amd64.deb` on Debian 13. Do not run the GUI as root.
+          - USB and 2.4 GHz receiver support is limited to the specified K99 V3 hardware. No Bluetooth configuration.
+          - This is an independent, GPL-licensed OpenRGB fork, not an official MCHOSE product or a firmware update.
+
+          Matching application source is included per platform. The Windows source archive includes the five pinned native dependency source archives; the Qt 6.8.3 source archive includes the exact QtBase, Qt5Compat, QtSvg and QtImageFormats distributions. See the included notices. Linux system runtime libraries are installed as distro dependencies, not embedded copies. Report OS, connection method and hardware behavior in Issues.
+          NOTES
+          gh release edit "$tag" --notes-file notes.md
+          gh release view "$tag" --json url,isPrerelease,assets,targetCommitish

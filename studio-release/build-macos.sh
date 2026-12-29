@@ -19,6 +19,16 @@ lrelease="$qt/bin/lrelease"
 [[ "$("$qmake" -query QT_VERSION)" == 6.8.3 ]] || { echo "Expected Qt 6.8.3." >&2; exit 1; }
 "$lrelease" -version
 "$qmake" OpenRGB.pro CONFIG+=release "QT_TOOL.lrelease.binary=$lrelease" "QMAKE_APPLE_DEVICE_ARCHS=$(uname -m)"
+# Qt 6.8.3 qmake's embedded-translation resource can be scheduled before
+# its generated .qm inputs on parallel macOS builds. Generate them explicitly
+# before make so the RCC resource always has its exact source translations.
+mkdir -p .qm
+for ts in qt/i18n/OpenRGB_*.ts; do
+    [[ -f "$ts" ]] || { echo "No Studio translations found." >&2; exit 1; }
+    qm=".qm/$(basename "$ts" .ts).qm"
+    "$lrelease" "$ts" -qm "$qm"
+    [[ -s "$qm" ]] || { echo "Missing generated translation: $qm" >&2; exit 1; }
+done
 jobs="$(sysctl -n hw.ncpu)"
 [[ "$jobs" -le 6 ]] || jobs=6
 make -j"$jobs"

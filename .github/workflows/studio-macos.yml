@@ -2,6 +2,11 @@ name: K99 Studio macOS beta
 on:
   workflow_dispatch:
   workflow_call:
+  pull_request:
+    paths:
+      - 'studio-release/package-macos.sh'
+      - 'studio-release/build-macos.sh'
+      - '.github/workflows/studio-macos.yml'
 permissions:
   contents: read
 jobs:
@@ -22,7 +27,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Native dependencies
-        run: brew install qt hidapi libusb mbedtls@3 pkgconf
+        run: brew install qtbase qttools qtsvg hidapi libusb mbedtls@3 pkgconf
       - name: Check hardware-independent logic
         run: CXX=clang++ studio-release/test.sh
       - name: Build, deploy, verify and create DMG

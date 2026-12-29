@@ -18,26 +18,26 @@ upstream OpenRGB version 1.1.
 
 ## macOS (local)
 
-If Studio 2.3.1 is already installed on the current Mac and built with
-Homebrew Qt, package its existing standalone application safely:
+Use the official Qt 6.8.3 macOS desktop SDK (universal clang_64 kit with
+QtBase, QtTools and QtSvg) and the native architecture of the current Mac.
+Install Xcode command line tools and the remaining native dependencies:
 
 ```bash
-bash studio-release/package-macos.sh "$HOME/Applications/K99V3 RGB Studio.app" "$HOME/Downloads/K99-release"
-```
-
-This stages a separate copy; it does not overwrite your working app or settings.
-If building from source instead, install matching native tools:
-
-```bash
-brew install qt hidapi libusb mbedtls@3 pkgconf
+brew install hidapi libusb mbedtls@3 pkgconf
+export QT_PREFIX="$HOME/Qt/6.8.3/macos" # adjust to the actual SDK directory
 bash studio-release/build-macos.sh
 ```
+
+The build script requires a fresh undeployed build and explicitly generates
+the embedded translation resources. The packaging script stages a clean app
+copy, deploys only the required Qt frameworks and plugins, verifies the
+bundle and preserves the exact dependency source provenance. Do not feed a
+previously deployed Homebrew Qt app to this public packaging script.
 
 This produces an architecture-specific drag-and-drop DMG, verifies
 dynamic references, checks the code signature, runs a version smoke check
 with hardware detection disabled, and writes a SHA-256 checksum.
-It is an ad-hoc signed beta. Apple Developer ID and Apple notarization are
-separate future release steps. Use native arm64 and Intel runners separately;
+It is an ad-hoc signed beta, not Apple Developer ID signed or notarized. Use native arm64 and Intel runners separately;
 do not label a DMG universal without verifying its actual architectures.
 
 ## Hardware-free checks

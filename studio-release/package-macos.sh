@@ -46,9 +46,11 @@ set_plist CFBundleVersion "$version"
 # Supply Homebrew search paths for HIDAPI, USB and the mbedTLS v3 runtime.
 # A clean build must not have a previous broad Qt deployment embedded.
 # Qt Virtual Keyboard is GPLv3-only and is not required by Studio.
-[[ ! -d "$app/Contents/Frameworks" && ! -d "$app/Contents/PlugIns" ]] ||
-    { echo "Use a fresh, undeployed build for a public package." >&2; exit 1; }
-deploy_args=(-always-overwrite -no-codesign -no-plugins "-libpath=$brew_prefix/lib")
+for directory in "$app/Contents/Frameworks" "$app/Contents/PlugIns"; do
+    [[ ! -d "$directory" || -z "$(ls -A "$directory")" ]] ||
+        { echo "Use a fresh, undeployed build for a public package." >&2; exit 1; }
+done
+deploy_args=(-always-overwrite -no-codesign -no-plugins "-libpath=$brew_prefix/lib" "-libpath=$qt/lib" "-libpath=$(brew --prefix qtsvg)/lib")
 for formula in hidapi libusb mbedtls@3; do
     formula_prefix="$(brew --prefix "$formula")"
     deploy_args+=("-libpath=$formula_prefix/lib")
@@ -74,7 +76,7 @@ for format in qgif qico qjpeg; do stage_plugin qtbase "imageformats/lib$format.d
 stage_plugin qtsvg iconengines/libqsvgicon.dylib no
 stage_plugin qtsvg imageformats/libqsvg.dylib no
 mkdir -p "$app/Contents/Resources"
-printf '[Paths]\nPlugins=PlugIns\n' > "$app/Contents/Resources/qt.conf"
+printf '[Paths]\nPrefix=.\nPlugins=PlugIns\n' > "$app/Contents/Resources/qt.conf"
 # macdeployqt may auto-scan QML in cwd; run with the clean staging cwd.
 (cd "$stage" && "$deploy" "$app" "${deploy_args[@]}" && "$deploy" "$app" "${deploy_args[@]}")
 for framework in "$app"/Contents/Frameworks/*.framework; do
@@ -95,7 +97,7 @@ done < <(find "$app/Contents/PlugIns" -type f -name '*.dylib' -print0)
 [[ -f "$app/Contents/PlugIns/platforms/libqcocoa.dylib" ]] ||
     { echo "Missing Qt Cocoa platform plugin." >&2; exit 1; }
 # Catch any unbundled absolute dylib dependencies or unresolved @rpath references.
-python3 "$root/studio-release/repair-macos-libs.py" "$app" "$brew_prefix" "$qt"     "$(brew --prefix hidapi)" "$(brew --prefix libusb)" "$(brew --prefix mbedtls@3)"
+python3 "$root/studio-release/repair-macos-libs.py" "$app" "$brew_prefix" "$qt" "$(brew --prefix qtsvg)" "$(brew --prefix hidapi)" "$(brew --prefix libusb)" "$(brew --prefix mbedtls@3)"
 python3 "$root/studio-release/verify-macos-bundle.py" "$app"
 mkdir -p "$app/Contents/Resources/Licenses"
 cp "$root/LICENSE" "$app/Contents/Resources/Licenses/OpenRGB-GPL-2.0.txt"

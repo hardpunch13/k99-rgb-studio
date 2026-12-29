@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# K99 V3 RGB Studio: active local seat only, exact supported USB product.
+# RGB protocol: hidraw. The reactive renderer reads only keyboard/consumer
+# event endpoints on the exact same physical USB parent as the config path.
+ACTION=="remove", GOTO="k99v3_studio_end"
+SUBSYSTEM=="hidraw", KERNEL=="hidraw*", ATTRS{idVendor}=="3837", ATTRS{idProduct}=="2020", ATTRS{product}=="MCHOSE K99 V3", TAG+="uaccess"
+SUBSYSTEM=="hidraw", KERNEL=="hidraw*", ATTRS{idVendor}=="3837", ATTRS{idProduct}=="3033", ATTRS{product}=="MCHOSE K99 V3 2.4G", TAG+="uaccess"
+SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_KEY}=="1", ATTRS{idVendor}=="3837", ATTRS{idProduct}=="2020", ATTRS{product}=="MCHOSE K99 V3", TAG+="uaccess"
+SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_KEY}=="1", ATTRS{idVendor}=="3837", ATTRS{idProduct}=="3033", ATTRS{product}=="MCHOSE K99 V3 2.4G", TAG+="uaccess"
+LABEL="k99v3_studio_end"

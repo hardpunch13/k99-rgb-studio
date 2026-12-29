@@ -1,0 +1,63 @@
+PASS: 504 background/foreground combinations, exact idle and expiry, alpha blend, complement, black accent, key hold, space slots, clamping
+Input mapping: physical Mac/Windows modifier LED mapping PASS
+PASS: genuine K99 V3 readback/write ACKs, two zones, exact checksums, preserved non-zone bytes, profile validation and command allowlist
+PASS 50 mode catalogs, 1468 named choices, 1461 layer choices; intensity and saturation
+PASS portable input: all mapped keyboard usages, consumer controls, repeats/duplicate suppression, strict selected physical identity and fail-closed paths
+PASS 32 reactive effects: five distinct directional trajectories, forward-energy bias, four-sided Omni, exact expiry, isolated profile state and compositor direction round-trip
+PASS: 99 keys/101 LED slots, 8 exact captured checksums, frame assembly, Esc direct frame
+Reactive tests PASS: 98 standard key usages, fade, simultaneous keys, three Space LEDs, brightness.
+PASS: actual RF Flow change, both exact write ACKs, readback, unrelated bytes unchanged
+PASS mode 0x101
+PASS mode 0x102
+PASS mode 0x103
+PASS mode 0x104
+PASS mode 0x105
+PASS mode 0x106
+PASS mode 0x107
+PASS mode 0x108
+PASS mode 0x109
+PASS mode 0x10a
+PASS mode 0x10b
+PASS: 11 modes; palettes, 0% brightness, timing, complement, directions, trail width/length, expiry, LED isolation
+PASS: compositor preset roundtrip, malformed input clamps/defaults, idle fade and immediate wake
+PASS Matrix Rain Reactive
+PASS Starfield Reactive
+PASS Aurora Shockwave
+PASS Reactive Spectrum
+PASS Ember Heatmap
+PASS Fire Spread
+PASS Ice Crystal Bloom
+PASS Ocean Echo
+PASS Plasma Spiral
+PASS Lightning Trace
+PASS Circuit Trace
+PASS Cross Pulse
+PASS Column Pulse
+PASS Row Sweep
+PASS Rainbow Ripple
+PASS Neon Echo
+PASS Negative Pulse
+PASS Pixel Shock
+PASS Diamond Wave
+PASS Twin Comet
+PASS Key Bloom
+PASS Hold and Fade
+PASS Diagonal Streak
+PASS Rain Cascade
+PASS Orbiting Sparks
+PASS Fireworks
+PASS Magnetic Field
+PASS Pulse Grid
+PASS Reactive Sand
+PASS Reactive Zen
+PASS Reactive Waveform
+PASS Diagonal Prism
+PASS Center Out
+PASS Scanner
+PASS Firefly Drift
+PASS Polar Vortex
+PASS Ocean Tide
+PASS: 37 additional unique normalized trajectories, 31 reactive, all keys, bounds, opt-in hold, gradual ripple, 50 total modes
+PASS: exact 8 wireless packets, shared-receiver/other collections rejected, RF pacing bounds
+PASS: K99 mode-independent editing entry; unrelated devices keep original handler
+PASS: tray toggle routes to K99 transient mute, all host render paths remain muted, no native/profile writes, Quick Colors exits Composer

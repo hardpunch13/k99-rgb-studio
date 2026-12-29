@@ -1,0 +1,35 @@
+--- a/DetectionManager.cpp
++++ b/DetectionManager.cpp
+@@ -69,10 +69,9 @@
+ #ifdef __linux__
+ static const char* UDEV_MISSING =  QT_TRANSLATE_NOOP("DetectionManager",
+                                                      "<h2>Warning:</h2>"
+-                                                     "<p>The OpenRGB udev rules are not installed.</p>"
+-                                                     "<p>Most devices will not be available unless running OpenRGB as as a system service or as root.</p>"
+-                                                     "<p>If using AppImage, Flatpak, or self-compiled versions of OpenRGB you must install the udev rules manually</p>"
+-                                                     "<p>See <a href='https://openrgb.org/udev'>https://openrgb.org/udev</a> to install the udev rules manually</p>");
++                                                     "<p>No K99 V3 RGB Studio or OpenRGB udev rules were found.</p>"
++                                                     "<p>Install the provided 60-k99v3-rgb-studio.rules file for the K99 V3, reload udev rules, and reconnect the keyboard or receiver.</p>"
++                                                     "<p>Run Studio as your regular user, not as root. The K99 rules intentionally grant access only to the supported keyboard and receiver.</p>");
+ static const char* UDEV_MUTLI =    QT_TRANSLATE_NOOP("DetectionManager",
+                                                      "<h2>Warning:</h2>"
+                                                      "<p>Multiple OpenRGB udev rules are installed.</p>"
+@@ -901,10 +900,17 @@
+     bool in_usr_lib         = (access("/usr/lib/udev/rules.d/60-openrgb.rules", F_OK) == 0) ||
+                               (access("/run/host/usr/lib/udev/rules.d/60-openrgb.rules", F_OK) == 0);
+ 
++    /* The fork ships targeted rules separately from upstream OpenRGB.
++     * Detect either ruleset, without treating coexisting distinct rules as duplicates. */
++    const bool k99_in_etc = (access("/etc/udev/rules.d/60-k99v3-rgb-studio.rules", F_OK) == 0) ||
++                            (access("/run/host/etc/udev/rules.d/60-k99v3-rgb-studio.rules", F_OK) == 0);
++    const bool k99_in_usr_lib = (access("/usr/lib/udev/rules.d/60-k99v3-rgb-studio.rules", F_OK) == 0) ||
++                                (access("/run/host/usr/lib/udev/rules.d/60-k99v3-rgb-studio.rules", F_OK) == 0);
++
+     /*-----------------------------------------------------*\
+     | Evaluate final state flags                            |
+     \*-----------------------------------------------------*/
+-    if(!in_etc && !in_usr_lib)
++    if(!in_etc && !in_usr_lib && !k99_in_etc && !k99_in_usr_lib)
+     {
+         udev_not_exist  = true;
+     }

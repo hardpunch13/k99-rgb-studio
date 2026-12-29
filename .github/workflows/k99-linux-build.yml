@@ -1,0 +1,63 @@
+name: K99 V3 RGB Studio Linux Beta
+
+# Manual only; no automatic distribution/publication.
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  debian-amd64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    container:
+      image: debian:13
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install build dependencies (Debian 13)
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates git build-essential pkg-config qt6-base-dev qt6-base-dev-tools \
+            qt6-l10n-tools qmake6 libusb-1.0-0-dev libhidapi-dev libmbedtls-dev \
+            udev dpkg-dev binutils
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - name: Verify source and build
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          grep -F '60-k99v3-rgb-studio.rules' DetectionManager.cpp
+          git show-ref --verify --quiet refs/tags/release_1.1 || git tag release_1.1 HEAD
+          qmake6 OpenRGB.pro 'QMAKE_CXXFLAGS_RELEASE=-O1 -DNDEBUG'
+          make -j2
+      - name: Package (no host or device modifications)
+        run: |
+          udevadm verify packaging/linux/60-k99v3-rgb-studio.rules
+          bash packaging/linux/package-deb.sh . dist
+      - name: Smoke-test packaged binary without device detection or networking
+        run: |
+          testroot=$(mktemp -d)
+          trap 'rm -rf "$testroot"' EXIT
+          dpkg-deb -x dist/K99V3_RGB_Studio_2.3.1_amd64.deb "$testroot/pkg"
+          export HOME="$testroot/home" XDG_CONFIG_HOME="$testroot/config" QT_QPA_PLATFORM=offscreen
+          mkdir -p "$HOME" "$XDG_CONFIG_HOME"
+          binary="$testroot/pkg/usr/bin/k99v3-rgb-studio"
+          ldd "$binary" | tee "$testroot/ldd.txt"
+          ! grep -F 'not found' "$testroot/ldd.txt"
+          "$binary" --nodetect --noautoconnect --help | grep -F -- '--nodetect'
+          "$binary" --nodetect --noautoconnect --version | grep -F OpenRGB
+          (cd dist && sha256sum -c *.sha256)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: K99V3_RGB_Studio_2.3.1_Debian13_amd64
+          path: |
+            dist/*.deb
+            dist/*.sha256
+          if-no-files-found: error

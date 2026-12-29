@@ -1,0 +1,14 @@
+name: Build all Studio beta packages
+on:
+  workflow_dispatch:
+  push:
+    tags: ['studio-v*']
+permissions:
+  contents: read
+jobs:
+  macos:
+    uses: ./.github/workflows/studio-macos.yml
+  windows:
+    uses: ./.github/workflows/windows-beta.yml
+  linux:
+    uses: ./.github/workflows/k99-linux-build.yml

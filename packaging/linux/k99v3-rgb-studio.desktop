@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=K99 V3 RGB Studio
+Comment=Unofficial MCHOSE K99 V3 RGB lighting studio (OpenRGB fork)
+Icon=k99v3-rgb-studio
+StartupWMClass=openrgb
+TryExec=k99v3-rgb-studio
+Exec=k99v3-rgb-studio
+Terminal=false
+Categories=Utility;

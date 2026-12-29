@@ -74,7 +74,7 @@ def check_import_closure(stage: Path, qt_bin: Path) -> None:
     # Validate that native DLLs in the package are all x64 and dependencies
     # are either explicitly shipped or Windows system DLLs. A missing Qt DLL
     # can be recovered from the same exact installed Qt SDK, never elsewhere.
-    system32 = Path(os.environ["SystemRoot"]) / "System32"
+    system32 = Path(os.environ["SYSTEMROOT"]) / "System32"
     scanned: set[Path] = set()
     while True:
         candidates = sorted(p for p in stage.rglob("*")
@@ -102,15 +102,18 @@ def check_import_closure(stage: Path, qt_bin: Path) -> None:
                     continue
                 raise RuntimeError(f"Missing runtime dependency {dep} for {p.name}")
 
+def smoke_environment(source: dict[str, str]) -> dict[str, str]:
+    # Windows variable names are case-insensitive, but a copied Python dict is not.
+    env = {key.upper(): value for key, value in source.items()
+           if not key.upper().startswith(("QT_", "QML", "QT6_", "QTDIR"))}
+    root = Path(env["SYSTEMROOT"])
+    env["PATH"] = os.pathsep.join(map(str, (root / "System32", root)))
+    return env
+
 def smoke(stage: Path) -> None:
     # Ensure no installed Qt or build tools rescue an incomplete deployment.
     # A disposable config suppresses existing profiles; never detect hardware.
-    env = os.environ.copy()
-    for key in list(env):
-        if key.startswith(("QT_", "QML", "Qt6_", "QTDIR")):
-            env.pop(key, None)
-    root = Path(env["SystemRoot"])
-    env["PATH"] = os.pathsep.join(map(str, (root / "System32", root)))
+    env = smoke_environment(dict(os.environ))
     with tempfile.TemporaryDirectory(prefix="k99v3-config-") as directory:
         args = [str(stage / "OpenRGB.exe"), "--config", directory,
                 "--nodetect", "--noautoconnect"]
